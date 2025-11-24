@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Annual Dinner Check-in</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Roboto, Arial; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; padding:1rem; background:#f7fafc; color:#111827; }
+    .card { background:white; padding:1.25rem; border-radius:12px; box-shadow:0 6px 18px rgba(15,23,42,0.06); width:100%; max-width:520px; text-align:center; }
+    button{ background:#2563eb; color:white; border:none; padding:.6rem 1rem; border-radius:8px; font-size:1rem; cursor:pointer; }
+    .small{ font-size:.95rem; color:#374151; margin-top:.6rem; }
+    .danger{ color:#b91c1c; font-weight:600; margin-top:.6rem; }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <h2>Annual Dinner Check-in</h2>
+    <p class="small" id="desc">Press the button below and allow location access. We will verify you are at the event location.</p>
+    <div style="margin:1rem 0;">
+      <button id="goBtn">Verify My Location</button>
+    </div>
+    <div id="status" class="small" aria-live="polite"></div>
+  </div>
+
+<script>
+const FORM_URL = "https://forms.gle/j2JPzCJY8KPSb3Cd8";
+const VENUE_LAT = 4.372731;
+const VENUE_LNG = 113.9821655;
+const RADIUS_METERS = 30;
+
+const goBtn = document.getElementById('goBtn');
+const status = document.getElementById('status');
+
+function toRad(deg){ return deg * Math.PI/180; }
+function haversineDistance(lat1, lon1, lat2, lon2){
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat/2)**2 +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+            Math.sin(dLon/2)**2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+function show(msg, isError=false){
+  status.textContent = msg;
+  status.className = isError ? 'danger' : 'small';
+}
+
+function redirectToForm(){
+  window.location.href = FORM_URL;
+}
+
+function checkLocation() {
+  if (!navigator.geolocation) {
+    show('Geolocation is not supported on this device.', true);
+    return;
+  }
+
+  show('Requesting your location — please allow location access.');
+
+  navigator.geolocation.getCurrentPosition(function(pos){
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    const acc = pos.coords.accuracy;
+    const dist = haversineDistance(lat, lng, VENUE_LAT, VENUE_LNG);
+
+    show(`Distance: ${Math.round(dist)}m (accuracy: ${Math.round(acc)}m)`);
+
+    if (dist <= RADIUS_METERS) {
+      show('Location verified. Redirecting to attendance form...');
+      setTimeout(()=> redirectToForm(), 900);
+    } else {
+      show('Access denied: You are not inside the event area.', true);
+    }
+
+  }, function(err){
+    if (err.code === 1) show('Location permission denied. Please allow access.', true);
+    else show('Unable to retrieve location.', true);
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+}
+
+goBtn.addEventListener('click', checkLocation);
+</script>
+</body>
+</html>
